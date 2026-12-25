@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}{% if expense %}Edit Expense{% else %}Add Expense{% endif %} — ExpenseIQ{% endblock %}
+
+{% block content %}
+
+<div class="pg-header">
+  <div>
+    <h1 class="pg-title">
+      {% if expense %}
+        <i class="fas fa-pencil" style="color:var(--indigo);margin-right:8px;"></i>Edit Expense
+      {% else %}
+        <i class="fas fa-circle-plus" style="color:var(--indigo);margin-right:8px;"></i>New Expense
+      {% endif %}
+    </h1>
+    <p class="pg-sub">
+      {% if expense %}Update the details below{% else %}Fill in the details to log an expense{% endif %}
+    </p>
+  </div>
+  <a href="{{ url_for('main.expenses') }}" class="btn btn-ghost">
+    <i class="fas fa-arrow-left"></i> Back
+  </a>
+</div>
+
+<div style="max-width:600px;">
+  <div class="form-card">
+    <form method="POST"
+          action="{{ url_for('main.edit_expense', expense_id=expense.id) if expense else url_for('main.add_expense') }}"
+          novalidate>
+
+      <!-- Title -->
+      <div class="form-group">
+        <label class="form-label" for="title">
+          Expense Title <span style="color:var(--rose);">*</span>
+        </label>
+        <div class="input-group">
+          <span class="input-prefix"><i class="fas fa-tag"></i></span>
+          <input type="text" id="title" name="title" class="form-control"
+            placeholder="e.g., Lunch at Café, Netflix subscription…"
+            value="{{ expense.title if expense else '' }}"
+            required maxlength="100" autofocus />
+        </div>
+      </div>
+
+      <!-- Amount + Date -->
+      <div class="form-2col">
+        <div class="form-group">
+          <label class="form-label" for="amount">
+            Amount <span style="color:var(--rose);">*</span>
+          </label>
+          <div class="input-group">
+            <span class="input-prefix"><i class="fas fa-dollar-sign"></i></span>
+            <input type="number" id="amount" name="amount" class="form-control"
+              placeholder="0.00" step="0.01" min="0.01"
+              value="{{ '%.2f'|format(expense.amount) if expense else '' }}"
+              required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="date">
+            Date <span style="color:var(--rose);">*</span>
+          </label>
+          <div class="input-group">
+            <span class="input-prefix"><i class="fas fa-calendar"></i></span>
+            <input type="date" id="date" name="date" class="form-control"
+              value="{{ expense.date.isoformat() if expense else today }}"
+              required />
+          </div>
+        </div>
+      </div>
+
+      <!-- Category -->
+      <div class="form-group">
+        <label class="form-label" for="category_id">
+          Category <span style="color:var(--rose);">*</span>
+        </label>
+        <select id="category_id" name="category_id" class="form-control"
+          required data-categoryselect>
+          <option value="">— Select a category —</option>
+          {% for cat in categories %}
+            <option value="{{ cat.id }}"
+              data-color="{{ cat.color }}"
+              {% if expense and expense.category_id == cat.id %}selected{% endif %}>
+              {{ cat.icon }}  {{ cat.name }}
+            </option>
+          {% endfor %}
+        </select>
+
+        <!-- Category visual grid -->
+        <div id="catGrid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+          {% for cat in categories %}
+            <button type="button"
+              class="cat-quick-btn"
+              data-id="{{ cat.id }}"
+              onclick="selectCat({{ cat.id }})"
+              title="{{ cat.name }}"
+              style="background:{{ cat.color }}18;border:1.5px solid {{ cat.color }}40;
+                border-radius:10px;padding:7px 12px;cursor:pointer;transition:.15s;
+                display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;
+                color:{{ cat.color }};">
+              {{ cat.icon }} {{ cat.name }}
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Notes -->
+      <div class="form-group">
+        <label class="form-label" for="notes">Notes <span style="color:var(--text-muted);">(optional)</span></label>
+        <textarea id="notes" name="notes" class="form-control"
+          placeholder="Add a note, merchant name, or any detail…"
+          rows="3">{{ expense.notes if expense else '' }}</textarea>
+      </div>
+
+      <!-- Submit -->
+      <div style="display:flex;gap:10px;margin-top:8px;">
+        <button type="submit" class="btn btn-primary" style="flex:1;justify-content:center;padding:13px;">
+          {% if expense %}
+            <i class="fas fa-check"></i> Update Expense
+          {% else %}
+            <i class="fas fa-plus-circle"></i> Add Expense
+          {% endif %}
+        </button>
+        <a href="{{ url_for('main.expenses') }}" class="btn btn-ghost" style="padding:13px 18px;">
+          Cancel
+        </a>
+      </div>
+
+    </form>
+  </div>
+
+  <!-- Quick tip card -->
+  <div style="margin-top:14px;padding:14px 16px;background:rgba(99,102,241,.07);
+    border:1px solid rgba(99,102,241,.15);border-radius:var(--r-md);
+    display:flex;align-items:flex-start;gap:10px;">
+    <span style="font-size:18px;margin-top:1px;">💡</span>
+    <p style="font-size:12.5px;color:var(--text-sub);line-height:1.5;">
+      <strong style="color:var(--text);">Pro tip:</strong> Keep your expense titles short and descriptive.
+      Adding a category helps unlock better insights on your Analytics page.
+    </p>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const catSelect = document.getElementById('category_id');
+
+function selectCat(catId) {
+  catSelect.value = catId;
+  updateCategoryPreview(catSelect);
+  // Highlight selected
+  document.querySelectorAll('.cat-quick-btn').forEach(btn => {
+    const isSelected = parseInt(btn.dataset.id) === catId;
+    btn.style.transform = isSelected ? 'scale(1.04)' : 'scale(1)';
+    btn.style.boxShadow = isSelected ? '0 0 0 2px currentColor' : 'none';
+  });
+}
+
+// Init highlight on page load (for edit mode)
+const initVal = parseInt(catSelect.value);
+if (initVal) selectCat(initVal);
+
+catSelect.addEventListener('change', () => {
+  selectCat(parseInt(catSelect.value));
+});
+</script>
+{% endblock %}

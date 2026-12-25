@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080d1a" />
+  <title>{% block title %}ExpenseIQ{% endblock %}</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- =========================================================
+       SIDEBAR
+       ========================================================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <div class="brand">
+        <div class="brand-mark"><i class="fas fa-wallet"></i></div>
+        <span class="brand-name">ExpenseIQ</span>
+      </div>
+      <button class="sidebar-close-btn" id="sidebarClose" aria-label="Close menu">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <ul>
+        <li>
+          <a href="{{ url_for('main.dashboard') }}"
+             class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+            <span class="nav-icon"><i class="fas fa-gauge-high"></i></span>
+            <span>Dashboard</span>
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('main.expenses') }}"
+             class="nav-link {% if request.endpoint in ['main.expenses','main.add_expense','main.edit_expense'] %}active{% endif %}">
+            <span class="nav-icon"><i class="fas fa-receipt"></i></span>
+            <span>Expenses</span>
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('main.budgets') }}"
+             class="nav-link {% if request.endpoint == 'main.budgets' %}active{% endif %}">
+            <span class="nav-icon"><i class="fas fa-bullseye"></i></span>
+            <span>Budgets</span>
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('main.analytics') }}"
+             class="nav-link {% if request.endpoint == 'main.analytics' %}active{% endif %}">
+            <span class="nav-icon"><i class="fas fa-chart-line"></i></span>
+            <span>Analytics</span>
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('main.report') }}"
+             class="nav-link {% if request.endpoint == 'main.report' %}active{% endif %}">
+            <span class="nav-icon"><i class="fas fa-file-lines"></i></span>
+            <span>Report</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="sep" style="margin: 20px 0 10px;"></div>
+      <p style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);padding:0 12px 6px;">Quick add</p>
+      <ul>
+        <li>
+          <a href="{{ url_for('main.add_expense') }}" class="nav-link" style="color:var(--indigo)">
+            <span class="nav-icon"><i class="fas fa-circle-plus"></i></span>
+            <span>New Expense</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="user-pill">
+        <div class="avatar">{{ current_user.username[0].upper() }}</div>
+        <div>
+          <div class="user-name-text">{{ current_user.username }}</div>
+          <div class="user-email-text">{{ current_user.email }}</div>
+        </div>
+      </div>
+      <a href="{{ url_for('auth.logout') }}" class="logout-icon-btn" title="Logout">
+        <i class="fas fa-right-from-bracket"></i>
+      </a>
+      <button class="logout-icon-btn" title="Reset all data" onclick="openResetModal()" style="color:var(--rose);">
+        <i class="fas fa-trash-can"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Overlay -->
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+
+  <!-- =========================================================
+       MAIN
+       ========================================================= -->
+  <div class="main-area">
+
+    <!-- Mobile top bar -->
+    <header class="top-bar">
+      <button class="hamburger-btn" id="hamburgerBtn" aria-label="Menu">
+        <i class="fas fa-bars"></i>
+      </button>
+      <div class="top-brand">
+        <div class="brand-mark"><i class="fas fa-wallet"></i></div>
+        ExpenseIQ
+      </div>
+      <a href="{{ url_for('main.add_expense') }}" class="fab-add" aria-label="Add expense">
+        <i class="fas fa-plus"></i>
+      </a>
+    </header>
+
+    <!-- Flash messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-zone">
+          {% for category, message in messages %}
+            <div class="toast toast-{{ category }} anim-slide" role="alert">
+              <i class="fas fa-{% if category == 'success' %}circle-check{% elif category == 'error' %}circle-exclamation{% elif category == 'warning' %}triangle-exclamation{% else %}circle-info{% endif %}"></i>
+              <span>{{ message }}</span>
+              <button class="toast-close" onclick="this.parentElement.remove()" aria-label="Dismiss">
+                <i class="fas fa-xmark"></i>
+              </button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Page content -->
+    <div class="page-wrap anim-fade">
+      {% block content %}{% endblock %}
+    </div>
+
+  </div><!-- /main-area -->
+
+  <!-- =========================================================
+       BOTTOM NAV (mobile)
+       ========================================================= -->
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="{{ url_for('main.dashboard') }}"
+       class="bnav-item {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+      <i class="fas fa-gauge-high"></i><span>Home</span>
+    </a>
+    <a href="{{ url_for('main.expenses') }}"
+       class="bnav-item {% if request.endpoint in ['main.expenses','main.add_expense','main.edit_expense'] %}active{% endif %}">
+      <i class="fas fa-receipt"></i><span>Expenses</span>
+    </a>
+    <a href="{{ url_for('main.add_expense') }}" class="bnav-item" aria-label="Add expense">
+      <div class="bnav-fab"><i class="fas fa-plus"></i></div>
+    </a>
+    <a href="{{ url_for('main.budgets') }}"
+       class="bnav-item {% if request.endpoint == 'main.budgets' %}active{% endif %}">
+      <i class="fas fa-bullseye"></i><span>Budget</span>
+    </a>
+    <a href="{{ url_for('main.analytics') }}"
+       class="bnav-item {% if request.endpoint == 'main.analytics' %}active{% endif %}">
+      <i class="fas fa-chart-line"></i><span>Analytics</span>
+    </a>
+    <a href="{{ url_for('main.report') }}"
+       class="bnav-item {% if request.endpoint == 'main.report' %}active{% endif %}">
+      <i class="fas fa-file-lines"></i><span>Report</span>
+    </a>
+  </nav>
+
+</div><!-- /app-shell -->
+
+<!-- Delete confirmation modal -->
+<div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+  <div class="modal-box">
+    <div class="modal-ico">🗑️</div>
+    <h3 class="modal-title" id="deleteModalTitle">Delete Expense?</h3>
+    <p class="modal-body">
+      You're about to delete <strong id="deleteItemName">this expense</strong>.
+      This action cannot be undone.
+    </p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn btn-danger-soft" id="deleteConfirmBtn">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reset all data modal -->
+<div class="modal-backdrop" id="resetModal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-ico">⚠️</div>
+    <h3 class="modal-title" style="color:var(--rose);">Reset All Data?</h3>
+    <p class="modal-body">
+      This will permanently delete <strong>all your expenses and budgets</strong>. All numbers will go back to zero.<br><br>
+      Type <strong>RESET</strong> below to confirm.
+    </p>
+    <input id="resetConfirmInput" class="form-control" placeholder='Type RESET here'
+      style="margin-bottom:16px;text-align:center;letter-spacing:2px;font-weight:700;">
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeResetModal()">Cancel</button>
+      <form method="POST" action="{{ url_for('auth.reset_data') }}" id="resetForm">
+        <button type="submit" class="btn btn-danger-soft" id="resetConfirmBtn" disabled>
+          <i class="fas fa-trash-can"></i> Yes, Delete Everything
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+
+</body>
+</html>

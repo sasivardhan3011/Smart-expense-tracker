@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}Analytics — ExpenseIQ{% endblock %}
+
+{% block content %}
+
+<div class="pg-header">
+  <div>
+    <h1 class="pg-title">Analytics</h1>
+    <p class="pg-sub">Deep dive into your spending patterns and trends</p>
+  </div>
+  <!-- Year selector -->
+  <form method="GET" action="{{ url_for('main.analytics') }}" style="display:flex;align-items:center;gap:8px;">
+    <select name="year" class="form-control" style="width:auto;"
+      onchange="this.form.submit()">
+      {% for yr in years %}
+        <option value="{{ yr }}" {% if year == yr %}selected{% endif %}>{{ yr }}</option>
+      {% endfor %}
+    </select>
+    <span class="period-chip"><i class="fas fa-calendar-days"></i> Full Year View</span>
+  </form>
+</div>
+
+<!-- Row 1: Monthly spending bar (full width) -->
+<div class="chart-card mb-14" style="margin-bottom:14px;">
+  <div class="card-head">
+    <span class="card-title">
+      <i class="fas fa-chart-bar" style="color:var(--indigo);margin-right:6px;"></i>
+      Monthly Spending — {{ year }}
+    </span>
+    <span class="badge badge-purple">{{ year }}</span>
+  </div>
+  <div class="chart-wrap-tall">
+    <canvas id="monthlyChart"></canvas>
+  </div>
+</div>
+
+<!-- Row 2: Weekly trend + Category breakdown -->
+<div class="charts-2col">
+  <div class="chart-card">
+    <div class="card-head">
+      <span class="card-title">
+        <i class="fas fa-chart-line" style="color:var(--cyan);margin-right:6px;"></i>
+        Weekly Spending Trend
+      </span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="tl-nav-btn" id="weeklyPrev" title="Go back"><i class="fas fa-chevron-left"></i></button>
+        <div class="timeline-selector" id="weeklyTimeline">
+          <button class="tl-btn" data-weeks="4">4W</button>
+          <button class="tl-btn active" data-weeks="8">8W</button>
+          <button class="tl-btn" data-weeks="12">12W</button>
+          <button class="tl-btn" data-weeks="26">6M</button>
+          <button class="tl-btn" data-weeks="52">1Y</button>
+        </div>
+        <button class="tl-nav-btn" id="weeklyNext" title="Go forward"><i class="fas fa-chevron-right"></i></button>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="weeklyChart"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="card-head">
+      <span class="card-title">
+        <i class="fas fa-chart-pie" style="color:var(--violet);margin-right:6px;"></i>
+        This Month by Category
+      </span>
+      <span class="badge badge-purple">{{ current_month }}/{{ year }}</span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="catBreakdown"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3: Budget vs Actual (full width) -->
+<div class="chart-card mb-14" style="margin-bottom:14px;">
+  <div class="card-head">
+    <span class="card-title">
+      <i class="fas fa-scale-balanced" style="color:var(--amber);margin-right:6px;"></i>
+      Budget vs. Actual
+    </span>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div class="pill-group">
+        <i class="fas fa-calendar-days" style="font-size:11px;color:var(--text-sub);"></i>
+        <select id="bvaMonth" class="select-pill">
+          {% for i in range(1,13) %}
+            <option value="{{ i }}" {% if i == current_month %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][i-1] }}</option>
+          {% endfor %}
+        </select>
+        <select id="bvaYear" class="select-pill">
+          {% for yr in years %}
+            <option value="{{ yr }}" {% if yr == year %}selected{% endif %}>{{ yr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-sub);">
+          <span style="width:10px;height:10px;border-radius:3px;background:rgba(129,140,248,0.6);display:inline-block;"></span> Budget
+        </span>
+        <span style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-sub);">
+          <span style="width:10px;height:10px;border-radius:3px;background:rgba(52,211,153,0.6);display:inline-block;"></span> Actual
+        </span>
+      </div>
+    </div>
+  </div>
+  <div class="chart-wrap" style="height:280px;">
+    <canvas id="bvaChart"></canvas>
+  </div>
+</div>
+
+<!-- Row 4: Category stats table -->
+<div class="card">
+  <div class="card-head">
+    <span class="card-title">
+      <i class="fas fa-table-cells" style="color:var(--emerald);margin-right:6px;"></i>
+      Category Summary — This Month
+    </span>
+  </div>
+  <div class="tbl-wrap" style="border:none;">
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th style="text-align:right;">Spent This Month</th>
+          <th style="text-align:right;">Spent This Year</th>
+          <th style="text-align:center;">% of Month Total</th>
+          <th style="text-align:center;">Trend</th>
+        </tr>
+      </thead>
+      <tbody id="catTableBody">
+        {% for cat in categories %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:9px;">
+                <div style="width:32px;height:32px;border-radius:9px;background:{{ cat.color }}22;
+                  display:flex;align-items:center;justify-content:center;font-size:16px;">
+                  {{ cat.icon }}
+                </div>
+                <span style="font-weight:600;">{{ cat.name }}</span>
+              </div>
+            </td>
+            <td id="month-{{ cat.id }}" style="text-align:right;font-weight:700;color:var(--rose);">—</td>
+            <td id="year-{{ cat.id }}"  style="text-align:right;color:var(--text-sub);">—</td>
+            <td id="pct-{{ cat.id }}"   style="text-align:center;">—</td>
+            <td id="trend-{{ cat.id }}" style="text-align:center;">—</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted" style="padding:30px;">No categories found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const YEAR  = {{ year }};
+const MONTH = {{ current_month }};
+
+document.addEventListener('DOMContentLoaded', () => {
+  initAnalytics(YEAR, MONTH);
+  loadCatTable();
+});
+
+async function loadCatTable() {
+  try {
+    // Fetch current month + all 12 months for year totals in parallel
+    const allFetches = [
+      fetch(`/api/category-breakdown?month=${MONTH}&year=${YEAR}`).then(r => r.json()),
+      ...Array.from({length: 12}, (_, i) =>
+        fetch(`/api/category-breakdown?month=${i + 1}&year=${YEAR}`)
+          .then(r => r.json()).catch(() => ({labels:[], data:[]}))
+      )
+    ];
+    const [mData, ...yearMonths] = await Promise.all(allFetches);
+
+    // Build month totals map
+    const monthMap = {};
+    let monthTotal = 0;
+    mData.labels.forEach((lbl, i) => {
+      const name = lbl.replace(/.*?(\w[\w &]+)$/, '$1').trim();
+      monthMap[name] = mData.data[i];
+      monthTotal += mData.data[i];
+    });
+
+    // Aggregate year totals from all 12 month responses
+    const yearMap = {};
+    yearMonths.forEach(d => {
+      d.labels.forEach((lbl, i) => {
+        const name = lbl.replace(/.*?(\w[\w &]+)$/, '$1').trim();
+        yearMap[name] = (yearMap[name] || 0) + d.data[i];
+      });
+    });
+
+    document.querySelectorAll('#catTableBody tr').forEach(row => {
+      const nameEl = row.querySelector('td:first-child span');
+      if (!nameEl) return;
+      const name = nameEl.textContent.trim();
+      const mVal = monthMap[name] || 0;
+      const yVal = yearMap[name]  || 0;
+      const pct  = monthTotal > 0 ? (mVal / monthTotal * 100) : 0;
+
+      const mId = row.querySelector('[id^="month-"]')?.id.replace('month-','');
+      if (mId) {
+        const mCell = document.getElementById('month-' + mId);
+        const yCell = document.getElementById('year-'  + mId);
+        const pCell = document.getElementById('pct-'   + mId);
+        const tCell = document.getElementById('trend-' + mId);
+        if (mCell) mCell.textContent = mVal > 0 ? `₹${mVal.toFixed(2)}` : '—';
+        if (yCell) yCell.textContent = yVal > 0 ? `₹${yVal.toFixed(2)}` : '—';
+        if (pCell) pCell.innerHTML = pct > 0
+          ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;">
+               <div style="width:60px;height:5px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;">
+                 <div style="height:100%;width:${Math.min(pct,100)}%;background:var(--grad-brand);border-radius:99px;"></div>
+               </div>
+               <span style="font-size:12px;font-weight:600;">${pct.toFixed(1)}%</span>
+             </div>` : '—';
+        if (tCell) tCell.innerHTML = mVal > 0
+          ? (pct >= 30 ? '<span style="color:var(--rose);font-size:13px;">🔴 High</span>'
+           : pct >= 15 ? '<span style="color:var(--amber);font-size:13px;">🟡 Mid</span>'
+           : '<span style="color:var(--emerald);font-size:13px;">🟢 Low</span>')
+          : '—';
+      }
+    });
+  } catch(e) { console.warn('catTable', e); }
+}
+</script>
+{% endblock %}

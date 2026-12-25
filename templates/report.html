@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}Monthly Report — ExpenseIQ{% endblock %}
+
+{% block content %}
+
+<div class="pg-header">
+  <div>
+    <h1 class="pg-title">📋 Monthly Report</h1>
+    <p class="pg-sub">Financial analysis for {{ month_name }} {{ year }}</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <form method="GET" action="{{ url_for('main.report') }}">
+      <div class="pill-group">
+        <i class="fas fa-calendar-days" style="font-size:11px;color:var(--text-sub);"></i>
+        <select name="month" class="select-pill" onchange="this.form.submit()">
+          {% for num, name in months_list %}
+            <option value="{{ num }}" {% if month == num %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+        <select name="year" class="select-pill" onchange="this.form.submit()">
+          {% for yr in years_list %}
+            <option value="{{ yr }}" {% if year == yr %}selected{% endif %}>{{ yr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </form>
+    <a href="{{ url_for('main.export_expenses', month=month, year=year) }}" class="btn btn-ghost">
+      <i class="fas fa-file-csv"></i> Export CSV
+    </a>
+  </div>
+</div>
+
+{% if not report %}
+<!-- Empty state -->
+<div class="card" style="text-align:center;padding:60px 24px;">
+  <div style="font-size:56px;margin-bottom:16px;">📊</div>
+  <h2 style="margin-bottom:8px;">No data for {{ month_name }} {{ year }}</h2>
+  <p style="color:var(--text-sub);margin-bottom:24px;">Add some expenses to generate a report.</p>
+  <a href="{{ url_for('main.add_expense') }}" class="btn btn-primary">
+    <i class="fas fa-plus"></i> Add Expense
+  </a>
+</div>
+
+{% else %}
+
+<!-- ── Key Stats Row ──────────────────────────────────────── -->
+<div class="stats-row" style="margin-bottom:18px;">
+
+  <div class="stat-card" style="--accent-grad:var(--grad-red);">
+    <div class="stat-icon-wrap" style="background:rgba(251,113,133,.15);">
+      <span style="font-size:20px;">💸</span>
+    </div>
+    <div class="stat-label">Total Spent</div>
+    <div class="stat-num">₹{{ '%.2f'|format(report.total) }}</div>
+    <div class="stat-footer flat">{{ report.count }} transaction{{ 's' if report.count != 1 }}</div>
+  </div>
+
+  <div class="stat-card" style="--accent-grad:var(--grad-brand);">
+    <div class="stat-icon-wrap" style="background:rgba(129,140,248,.15);">
+      <span style="font-size:20px;">📐</span>
+    </div>
+    <div class="stat-label">Avg per Transaction</div>
+    <div class="stat-num">₹{{ '%.2f'|format(report.avg_expense) }}</div>
+    <div class="stat-footer flat">Median: ₹{{ '%.2f'|format(report.median_expense) }}</div>
+  </div>
+
+  <div class="stat-card" style="--accent-grad:var(--grad-blue);">
+    <div class="stat-icon-wrap" style="background:rgba(59,130,246,.15);">
+      <span style="font-size:20px;">📅</span>
+    </div>
+    <div class="stat-label">Avg per Day</div>
+    <div class="stat-num">₹{{ '%.2f'|format(report.avg_daily) }}</div>
+    <div class="stat-footer flat">{{ report.days_elapsed }} of {{ report.days_in_month }} days</div>
+  </div>
+
+  <div class="stat-card" style="--accent-grad:var(--grad-gold);">
+    <div class="stat-icon-wrap" style="background:rgba(251,191,36,.15);">
+      <span style="font-size:20px;">🔮</span>
+    </div>
+    <div class="stat-label">Month-End Forecast</div>
+    <div class="stat-num">₹{{ '%.2f'|format(report.forecast_total) }}</div>
+    <div class="stat-footer {% if report.forecast_total > report.total %}up{% else %}flat{% endif %}">
+      {{ report.days_remaining }} days remaining
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Two-column section ─────────────────────────────────── -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px;">
+
+  <!-- Python Statistics Card -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">
+        <i class="fas fa-flask" style="color:var(--cyan);margin-right:6px;"></i>
+        Python Statistics
+      </span>
+      <span class="badge badge-purple">Statistics module</span>
+    </div>
+    <div style="padding:20px 0 4px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+
+        <div style="background:var(--bg-card-alt);border-radius:var(--r-md);padding:14px;">
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">Mean</div>
+          <div style="font-size:22px;font-weight:800;color:var(--indigo);">₹{{ '%.2f'|format(report.avg_expense) }}</div>
+          <div style="font-size:11px;color:var(--text-sub);">Average expense</div>
+        </div>
+
+        <div style="background:var(--bg-card-alt);border-radius:var(--r-md);padding:14px;">
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">Median</div>
+          <div style="font-size:22px;font-weight:800;color:var(--violet);">₹{{ '%.2f'|format(report.median_expense) }}</div>
+          <div style="font-size:11px;color:var(--text-sub);">Middle value</div>
+        </div>
+
+        <div style="background:var(--bg-card-alt);border-radius:var(--r-md);padding:14px;">
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">Std Deviation</div>
+          <div style="font-size:22px;font-weight:800;color:var(--amber);">₹{{ '%.2f'|format(report.std_dev) }}</div>
+          <div style="font-size:11px;color:var(--text-sub);">Spending variability</div>
+        </div>
+
+        <div style="background:var(--bg-card-alt);border-radius:var(--r-md);padding:14px;">
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">Peak Day</div>
+          <div style="font-size:22px;font-weight:800;color:var(--rose);">
+            {% if report.max_day %}Day {{ report.max_day }}{% else %}—{% endif %}
+          </div>
+          <div style="font-size:11px;color:var(--text-sub);">
+            {% if report.max_day %}₹{{ '%.2f'|format(report.max_day_amount) }} spent{% else %}No data{% endif %}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Highlights Card -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">
+        <i class="fas fa-star" style="color:var(--amber);margin-right:6px;"></i>
+        Highlights
+      </span>
+    </div>
+    <div style="padding:12px 0 4px;display:flex;flex-direction:column;gap:12px;">
+
+      {% if report.biggest %}
+      <div style="display:flex;align-items:center;gap:14px;padding:12px;background:var(--bg-card-alt);border-radius:var(--r-md);">
+        <div style="width:40px;height:40px;border-radius:var(--r-sm);background:rgba(251,113,133,.15);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">💰</div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;">Biggest Expense</div>
+          <div style="font-weight:700;color:var(--text);">{{ report.biggest.title }}</div>
+          <div style="color:var(--rose);font-weight:800;">₹{{ '%.2f'|format(report.biggest.amount) }}
+            <span style="color:var(--text-sub);font-weight:400;font-size:12px;">· {{ report.biggest.date.strftime('%b %d') }}</span>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if report.top_category %}
+      <div style="display:flex;align-items:center;gap:14px;padding:12px;background:var(--bg-card-alt);border-radius:var(--r-md);">
+        <div style="width:40px;height:40px;border-radius:var(--r-sm);background:rgba(129,140,248,.15);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🏆</div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;">Top Category</div>
+          <div style="font-weight:700;color:var(--text);">{{ report.top_category }}</div>
+          <div style="color:var(--indigo);font-weight:800;">₹{{ '%.2f'|format(report.top_category_amount) }}
+            <span style="color:var(--text-sub);font-weight:400;font-size:12px;">· {{ report.cat_counts.get(report.top_category, 0) }} expenses</span>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div style="display:flex;align-items:center;gap:14px;padding:12px;background:var(--bg-card-alt);border-radius:var(--r-md);">
+        <div style="width:40px;height:40px;border-radius:var(--r-sm);background:rgba(52,211,153,.15);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">📈</div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;">Spending Progress</div>
+          <div style="font-weight:700;color:var(--text);">{{ report.days_elapsed }} / {{ report.days_in_month }} days</div>
+          <div style="margin-top:6px;height:5px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;width:150px;">
+            <div style="height:100%;width:{{ [(report.days_elapsed / report.days_in_month * 100), 100]|min }}%;background:var(--grad-green);border-radius:99px;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- ── 4-Month Trend Bar ──────────────────────────────────── -->
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-head">
+    <span class="card-title">
+      <i class="fas fa-chart-bar" style="color:var(--indigo);margin-right:6px;"></i>
+      4-Month Spending Trend
+    </span>
+  </div>
+  <div style="padding:20px 0 8px;display:flex;align-items:flex-end;gap:12px;height:160px;">
+    {% set max_hist = report.monthly_history | map(attribute='total') | max %}
+    {% for item in report.monthly_history %}
+      {% set pct = (item.total / max_hist * 100) if max_hist > 0 else 0 %}
+      {% set is_current = loop.last %}
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;">
+        <div style="font-size:11px;font-weight:700;color:{% if is_current %}var(--indigo){% else %}var(--text-sub){% endif %};">
+          ₹{{ '%.0f'|format(item.total) }}
+        </div>
+        <div style="width:100%;border-radius:var(--r-sm) var(--r-sm) 0 0;
+          background:{% if is_current %}var(--grad-brand){% else %}rgba(129,140,248,.25){% endif %};
+          height:{{ pct | int }}%;min-height:4px;transition:height .5s ease;"></div>
+        <div style="font-size:11px;color:{% if is_current %}var(--text){% else %}var(--text-muted){% endif %};font-weight:{% if is_current %}700{% else %}400{% endif %};">
+          {{ item.label }}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ── Category Breakdown Table ──────────────────────────── -->
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-head">
+    <span class="card-title">
+      <i class="fas fa-table-cells" style="color:var(--emerald);margin-right:6px;"></i>
+      Category Breakdown
+    </span>
+  </div>
+  <div class="tbl-wrap" style="border:none;">
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th style="text-align:right;">Amount</th>
+          <th style="text-align:right;">Transactions</th>
+          <th style="text-align:right;">Avg per Txn</th>
+          <th style="text-align:center;">Share</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for name, amount in report.sorted_cats %}
+          {% set pct = (amount / report.total * 100) if report.total > 0 else 0 %}
+          <tr>
+            <td style="font-weight:600;">{{ name }}</td>
+            <td style="text-align:right;color:var(--rose);font-weight:700;">₹{{ '%.2f'|format(amount) }}</td>
+            <td style="text-align:right;color:var(--text-sub);">{{ report.cat_counts.get(name, 0) }}</td>
+            <td style="text-align:right;color:var(--text-sub);">
+              ₹{{ '%.2f'|format(amount / report.cat_counts.get(name, 1)) }}
+            </td>
+            <td style="text-align:center;">
+              <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
+                <div style="width:80px;height:5px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;">
+                  <div style="height:100%;width:{{ pct|int }}%;background:var(--grad-brand);border-radius:99px;"></div>
+                </div>
+                <span style="font-size:12px;font-weight:600;color:var(--text-sub);">{{ '%.1f'|format(pct) }}%</span>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Anomaly Detection ──────────────────────────────────── -->
+{% if report.outliers %}
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-head">
+    <span class="card-title">
+      <i class="fas fa-triangle-exclamation" style="color:var(--amber);margin-right:6px;"></i>
+      Anomaly Detection
+    </span>
+    <span class="badge" style="background:rgba(251,191,36,.15);color:var(--amber);">Z-score &gt; 2.0</span>
+  </div>
+  <p style="font-size:13px;color:var(--text-sub);margin-bottom:16px;padding:0 4px;">
+    These expenses are statistically unusual (more than 2 standard deviations above your average of ₹{{ '%.2f'|format(report.avg_expense) }}).
+  </p>
+  <div style="display:flex;flex-direction:column;gap:10px;">
+    {% for item in report.outliers %}
+      <div style="display:flex;align-items:center;gap:14px;padding:14px;background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.2);border-radius:var(--r-md);">
+        <div style="width:40px;height:40px;border-radius:var(--r-sm);background:rgba(251,191,36,.15);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">⚡</div>
+        <div style="flex:1;">
+          <div style="font-weight:700;">{{ item.expense.title }}</div>
+          <div style="font-size:12px;color:var(--text-sub);">{{ item.expense.date.strftime('%B %d, %Y') }} · {{ item.expense.category.name }}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:18px;font-weight:800;color:var(--amber);">₹{{ '%.2f'|format(item.expense.amount) }}</div>
+          <div style="font-size:11px;color:var(--text-muted);">z = {{ item.z_score }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Forecast Banner ─────────────────────────────────────── -->
+{% if report.days_remaining > 0 %}
+<div style="background:linear-gradient(135deg,rgba(99,102,241,.15),rgba(139,92,246,.15));border:1px solid rgba(99,102,241,.25);border-radius:var(--r-lg);padding:22px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+  <div style="font-size:36px;">🔮</div>
+  <div style="flex:1;">
+    <div style="font-weight:800;font-size:18px;margin-bottom:4px;">Month-End Forecast</div>
+    <div style="color:var(--text-sub);font-size:13px;">
+      Based on your daily average of <strong style="color:var(--text);">₹{{ '%.2f'|format(report.avg_daily) }}/day</strong>
+      over {{ report.days_elapsed }} days, you're projected to spend:
+    </div>
+  </div>
+  <div style="text-align:right;">
+    <div style="font-size:32px;font-weight:900;color:var(--indigo);">₹{{ '%.2f'|format(report.forecast_total) }}</div>
+    <div style="font-size:12px;color:var(--text-sub);">by end of {{ month_name }}</div>
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}

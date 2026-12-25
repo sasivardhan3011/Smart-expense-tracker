@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — ExpenseIQ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+<div class="auth-shell">
+
+  <!-- Left panel: Branding -->
+  <div class="auth-panel-left">
+    <div class="auth-brand-big">
+      <div class="brand-mark"><i class="fas fa-wallet"></i></div>
+      <span class="brand-name" style="font-size:22px;">ExpenseIQ</span>
+    </div>
+
+    <div class="auth-hero">
+      <h1 class="auth-tagline">
+        Take control of<br>your finances<br><span>starting today.</span>
+      </h1>
+      <p class="auth-desc">
+        Join thousands of users who track smarter, spend wiser, and save more with ExpenseIQ.
+      </p>
+      <div class="auth-features">
+        <div class="auth-feat">
+          <div class="auth-feat-dot">🆓</div>
+          100% free to use, always
+        </div>
+        <div class="auth-feat">
+          <div class="auth-feat-dot">⚡</div>
+          Get started in under 30 seconds
+        </div>
+        <div class="auth-feat">
+          <div class="auth-feat-dot">🔒</div>
+          Secure & private by default
+        </div>
+        <div class="auth-feat">
+          <div class="auth-feat-dot">🏷️</div>
+          10 smart categories pre-configured
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right panel: Form -->
+  <div class="auth-panel-right">
+    <div class="auth-form-box">
+
+      <div class="auth-form-head">
+        <h2 class="auth-form-title">Create your account ✨</h2>
+        <p class="auth-form-sub">Start tracking smarter in seconds</p>
+      </div>
+
+      <!-- Flash messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="toast toast-{{ category }} anim-slide" style="margin-bottom:14px">
+              <i class="fas fa-circle-exclamation"></i>
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.register') }}" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="username">Username</label>
+          <div class="input-group">
+            <span class="input-prefix"><i class="fas fa-user"></i></span>
+            <input type="text" id="username" name="username" class="form-control"
+              placeholder="yourname" required autocomplete="username"
+              value="{{ request.form.get('username','') }}" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="email">Email address</label>
+          <div class="input-group">
+            <span class="input-prefix"><i class="fas fa-envelope"></i></span>
+            <input type="email" id="email" name="email" class="form-control"
+              placeholder="you@example.com" required autocomplete="email"
+              value="{{ request.form.get('email','') }}" />
+          </div>
+        </div>
+
+        <div class="form-2col">
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <div class="input-group">
+              <span class="input-prefix"><i class="fas fa-lock"></i></span>
+              <input type="password" id="password" name="password" class="form-control"
+                placeholder="Min 6 chars" required autocomplete="new-password" />
+              <button type="button" class="toggle-pwd" onclick="togglePwd('password', this)">
+                <i class="fas fa-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="confirm_password">Confirm</label>
+            <div class="input-group">
+              <span class="input-prefix"><i class="fas fa-lock"></i></span>
+              <input type="password" id="confirm_password" name="confirm_password"
+                class="form-control" placeholder="Repeat" required
+                autocomplete="new-password" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Password strength indicator -->
+        <div id="pwdStrengthWrap" style="margin:-8px 0 14px;display:none;">
+          <div class="prog-track" style="height:4px;">
+            <div class="prog-fill" id="pwdStrengthBar" style="width:0%;background:var(--rose);transition:width .4s,background .4s;"></div>
+          </div>
+          <p id="pwdStrengthText" style="font-size:11px;color:var(--text-muted);margin-top:4px;"></p>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full" style="justify-content:center;padding:13px;">
+          <i class="fas fa-rocket"></i>
+          Create Account — It's Free
+        </button>
+      </form>
+
+      <div class="auth-foot">
+        Already have an account?
+        <a href="{{ url_for('auth.login') }}">Sign in →</a>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+function togglePwd(id, btn) {
+  const inp = document.getElementById(id);
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    btn.innerHTML = '<i class="fas fa-eye-slash"></i>';
+  } else {
+    inp.type = 'password';
+    btn.innerHTML = '<i class="fas fa-eye"></i>';
+  }
+}
+
+// Password strength
+const pwdInput = document.getElementById('password');
+pwdInput?.addEventListener('input', () => {
+  const val = pwdInput.value;
+  const wrap = document.getElementById('pwdStrengthWrap');
+  const bar  = document.getElementById('pwdStrengthBar');
+  const txt  = document.getElementById('pwdStrengthText');
+  if (!val) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  let score = 0;
+  if (val.length >= 6)  score++;
+  if (val.length >= 10) score++;
+  if (/[A-Z]/.test(val)) score++;
+  if (/[0-9]/.test(val)) score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+  const levels = [
+    { pct: 20, color: 'var(--rose)',    label: 'Very weak' },
+    { pct: 40, color: 'var(--orange)',  label: 'Weak' },
+    { pct: 60, color: 'var(--amber)',   label: 'Fair' },
+    { pct: 80, color: 'var(--indigo)',  label: 'Good' },
+    { pct:100, color: 'var(--emerald)', label: 'Strong 🎉' },
+  ];
+  const lvl = levels[Math.min(score, 4)];
+  bar.style.width = lvl.pct + '%';
+  bar.style.background = lvl.color;
+  txt.textContent = lvl.label;
+  txt.style.color = lvl.color;
+});
+</script>
+</body>
+</html>

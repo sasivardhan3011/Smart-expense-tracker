@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — ExpenseIQ{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="pg-header">
+  <div>
+    <h1 class="pg-title">{{ greeting }}, {{ current_user.username }}! 👋</h1>
+    <p class="pg-sub">Here's your financial overview for {{ month_name }} {{ year }}</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <form method="GET" action="{{ url_for('main.dashboard') }}">
+      <div class="pill-group">
+        <i class="fas fa-calendar-days" style="font-size:11px;color:var(--text-sub);"></i>
+        <select name="month" class="select-pill" onchange="this.form.submit()">
+          {% for num, name in months_list %}
+            <option value="{{ num }}" {% if month == num %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+        <select name="year" class="select-pill" onchange="this.form.submit()">
+          {% for yr in years_list %}
+            <option value="{{ yr }}" {% if year == yr %}selected{% endif %}>{{ yr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </form>
+    <a href="{{ url_for('main.add_expense') }}" class="btn btn-primary">
+      <i class="fas fa-plus"></i> Add Expense
+    </a>
+  </div>
+</div>
+
+<!-- Stats Row -->
+<div class="stats-row">
+  <!-- Monthly Spent -->
+  <div class="stat-card" style="--accent-grad: var(--grad-red);">
+    <div class="stat-icon-wrap" style="background:rgba(251,113,133,.15);">
+      <span style="font-size:20px;">💸</span>
+    </div>
+    <div class="stat-label">This Month</div>
+    <div class="stat-num"
+         data-count="{{ monthly_total }}"
+         data-prefix="₹"
+         data-decimals="2">₹0.00</div>
+    <div class="stat-footer {% if month_change > 0 %}up{% elif month_change < 0 %}down{% else %}flat{% endif %}">
+      {% if month_change > 0 %}
+        <i class="fas fa-arrow-trend-up"></i> +{{ '%.1f'|format(month_change) }}% vs last month
+      {% elif month_change < 0 %}
+        <i class="fas fa-arrow-trend-down"></i> {{ '%.1f'|format(month_change) }}% vs last month
+      {% else %}
+        <i class="fas fa-minus"></i> No prior month data
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Budget -->
+  <div class="stat-card" style="--accent-grad: var(--grad-brand);">
+    <div class="stat-icon-wrap" style="background:rgba(129,140,248,.15);">
+      <span style="font-size:20px;">🎯</span>
+    </div>
+    <div class="stat-label">Monthly Budget</div>
+    <div class="stat-num"
+         data-count="{{ total_budget }}"
+         data-prefix="₹"
+         data-decimals="2">₹0.00</div>
+    <div class="stat-footer flat">
+      {% if total_budget > 0 %}
+        <i class="fas fa-chart-pie"></i>
+        {{ '%.0f'|format([monthly_total / total_budget * 100, 100]|min) }}% utilized
+      {% else %}
+        <i class="fas fa-info-circle"></i> No budget set
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Remaining -->
+  <div class="stat-card" style="--accent-grad: var(--grad-green);">
+    <div class="stat-icon-wrap" style="background:rgba(52,211,153,.15);">
+      <span style="font-size:20px;">✅</span>
+    </div>
+    <div class="stat-label">Budget Remaining</div>
+    <div class="stat-num"
+         data-count="{{ budget_remaining }}"
+         data-prefix="₹"
+         data-decimals="2">₹0.00</div>
+    <div class="stat-footer {% if budget_remaining == 0 and total_budget > 0 %}up{% elif total_budget == 0 %}flat{% else %}down{% endif %}">
+      {% if total_budget == 0 %}
+        <i class="fas fa-circle-info"></i> Set a budget to track
+      {% elif budget_remaining == 0 %}
+        <i class="fas fa-triangle-exclamation"></i> Budget exceeded!
+      {% else %}
+        <i class="fas fa-shield-heart"></i> You're on track
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Today -->
+  <div class="stat-card" style="--accent-grad: var(--grad-gold);">
+    <div class="stat-icon-wrap" style="background:rgba(251,191,36,.15);">
+      <span style="font-size:20px;">📅</span>
+    </div>
+    <div class="stat-label">Today's Spend</div>
+    <div class="stat-num"
+         data-count="{{ today_total }}"
+         data-prefix="₹"
+         data-decimals="2">₹0.00</div>
+    <div class="stat-footer flat">
+      <i class="fas fa-receipt"></i>
+      {{ today_count }} transaction{{ 's' if today_count != 1 }} today
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="chart-row">
+  <!-- Daily Spending Bar -->
+  <div class="chart-card">
+    <div class="card-head">
+      <span class="card-title"><i class="fas fa-chart-bar" style="color:var(--indigo);margin-right:6px;"></i>Daily Spending — {{ month_name }}</span>
+      <a href="{{ url_for('main.analytics') }}" class="btn btn-ghost btn-sm">View Analytics →</a>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="dailyChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Category Doughnut -->
+  <div class="chart-card">
+    <div class="card-head">
+      <span class="card-title"><i class="fas fa-chart-pie" style="color:var(--violet);margin-right:6px;"></i>By Category</span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="catChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Row: Recent + Budget + Insights -->
+<div class="two-col">
+
+  <!-- Recent Transactions -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title"><i class="fas fa-clock-rotate-left" style="color:var(--cyan);margin-right:6px;"></i>Recent Transactions</span>
+      <a href="{{ url_for('main.expenses') }}" class="btn btn-ghost btn-sm">See all →</a>
+    </div>
+    {% if recent_expenses %}
+      <div class="txn-list">
+        {% for exp in recent_expenses %}
+          <div class="txn-item">
+            <div class="txn-icon" style="background:{{ exp.category.color }}22;">
+              {{ exp.category.icon }}
+            </div>
+            <div class="txn-info">
+              <div class="txn-title">{{ exp.title }}</div>
+              <div class="txn-cat">{{ exp.category.name }}</div>
+            </div>
+            <div class="txn-right">
+              <div class="txn-amt" style="color:var(--rose);">–₹{{ '%.2f'|format(exp.amount) }}</div>
+              <div class="txn-date">{{ exp.date.strftime('%b %d') }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-box" style="padding:30px 20px;">
+        <div class="empty-ico" style="font-size:36px;">🧾</div>
+        <div class="empty-head" style="font-size:15px;">No expenses yet</div>
+        <a href="{{ url_for('main.add_expense') }}" class="btn btn-primary btn-sm">Add your first expense</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Right column: Budget + Insights -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+
+    <!-- Budget Snapshot -->
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title"><i class="fas fa-bullseye" style="color:var(--amber);margin-right:6px;"></i>Budget Snapshot</span>
+        <a href="{{ url_for('main.budgets') }}" class="btn btn-ghost btn-sm">Manage →</a>
+      </div>
+      {% if budget_status %}
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          {% for bs in budget_status %}
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                <span style="font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;">
+                  <span>{{ bs.category.icon }}</span> {{ bs.category.name }}
+                </span>
+                <span style="font-size:12px;font-weight:700;
+                  {% if bs.over_budget %}color:var(--rose);
+                  {% elif bs.percentage >= 80 %}color:var(--amber);
+                  {% else %}color:var(--emerald);{% endif %}">
+                  ₹{{ '%.0f'|format(bs.spent) }}{% if bs.budget > 0 %} / ₹{{ '%.0f'|format(bs.budget) }}{% endif %}
+                </span>
+              </div>
+              {% if bs.budget > 0 %}
+                <div class="prog-track">
+                  <div class="prog-fill {% if bs.over_budget %}prog-danger{% elif bs.percentage >= 80 %}prog-warn{% else %}prog-safe{% endif %}"
+                       data-pct="{{ bs.percentage }}" style="width:0%"></div>
+                </div>
+              {% else %}
+                <div class="prog-track">
+                  <div style="height:100%;background:var(--border);border-radius:999px;"></div>
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-box" style="padding:20px;">
+          <p class="fs-13 text-muted">No expenses this month yet.</p>
+          <a href="{{ url_for('main.budgets') }}" class="btn btn-ghost btn-sm mt-8">Set Budgets</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Smart Insights -->
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title"><i class="fas fa-lightbulb" style="color:var(--amber);margin-right:6px;"></i>Smart Insights</span>
+      </div>
+      {% if insights %}
+        <div class="insight-list">
+          {% for insight in insights %}
+            <div class="insight-row {{ insight.type }}">
+              <span class="insight-emoji">{{ insight.icon }}</span>
+              <span>{{ insight.text }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="fs-13 text-muted" style="padding:8px 0;">Add some expenses to unlock insights.</p>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    initDashboard({{ month }}, {{ year }});
+  });
+</script>
+{% endblock %}

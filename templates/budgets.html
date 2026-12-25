@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}Budgets — ExpenseIQ{% endblock %}
+
+{% block content %}
+
+<div class="pg-header">
+  <div>
+    <h1 class="pg-title">Budgets</h1>
+    <p class="pg-sub">Set and track spending limits by category</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <span class="period-chip">
+      <i class="fas fa-calendar-days"></i> {{ month_name }} {{ year }}
+    </span>
+  </div>
+</div>
+
+<!-- Month selector -->
+<form method="GET" action="{{ url_for('main.budgets') }}" class="filter-bar" style="margin-bottom:20px;">
+  <select name="month" class="form-control">
+    {% for num, name in months %}
+      <option value="{{ num }}" {% if month == num %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <select name="year" class="form-control">
+    {% for yr in years %}
+      <option value="{{ yr }}" {% if year == yr %}selected{% endif %}>{{ yr }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-primary btn-sm">
+    <i class="fas fa-arrow-right"></i> View
+  </button>
+</form>
+
+<!-- Summary cards -->
+<div class="stats-row" style="grid-template-columns:repeat(3,1fr);">
+  <div class="stat-card" style="--accent-grad:var(--grad-brand);">
+    <div class="stat-icon-wrap" style="background:rgba(129,140,248,.15);">🎯</div>
+    <div class="stat-label">Total Budget</div>
+    <div class="stat-num" data-count="{{ total_budget }}" data-prefix="₹" data-decimals="2">₹0.00</div>
+    <div class="stat-footer flat"><i class="fas fa-calendar"></i> {{ month_name }} {{ year }}</div>
+  </div>
+  <div class="stat-card" style="--accent-grad:var(--grad-red);">
+    <div class="stat-icon-wrap" style="background:rgba(251,113,133,.15);">💸</div>
+    <div class="stat-label">Total Spent</div>
+    <div class="stat-num" data-count="{{ total_spent }}" data-prefix="₹" data-decimals="2">₹0.00</div>
+    <div class="stat-footer {% if total_spent > total_budget and total_budget > 0 %}up{% else %}down{% endif %}">
+      {% if total_budget > 0 %}
+        <i class="fas fa-chart-pie"></i> {{ '%.0f'|format([total_spent/total_budget*100,100]|min) }}% of budget
+      {% else %}
+        <i class="fas fa-circle-info"></i> No budget set
+      {% endif %}
+    </div>
+  </div>
+  <div class="stat-card" style="--accent-grad:var(--grad-green);">
+    <div class="stat-icon-wrap" style="background:rgba(52,211,153,.15);">✅</div>
+    <div class="stat-label">Remaining</div>
+    <div class="stat-num" data-count="{{ [total_budget - total_spent, 0]|max }}"
+         data-prefix="₹" data-decimals="2">₹0.00</div>
+    <div class="stat-footer {% if total_budget > 0 and total_spent <= total_budget %}down{% else %}flat{% endif %}">
+      {% if total_budget == 0 %}
+        <i class="fas fa-circle-info"></i> Set a budget first
+      {% elif total_spent > total_budget %}
+        <i class="fas fa-triangle-exclamation"></i> Over by ₹{{ '%.2f'|format(total_spent - total_budget) }}
+      {% else %}
+        <i class="fas fa-shield-heart"></i> On track!
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="two-col" style="align-items:start;">
+
+  <!-- Budget Cards Grid -->
+  <div>
+    <div class="section-head">
+      <span class="section-title">
+        <i class="fas fa-list-check" style="color:var(--indigo);margin-right:6px;"></i>
+        Category Budgets
+      </span>
+    </div>
+
+    {% if budget_status %}
+      <div class="budget-grid">
+        {% for bs in budget_status %}
+          <div class="budget-card">
+            <div class="budget-card-top">
+              <div class="cat-icon-blob" style="background:{{ bs.category.color }}22;">
+                {{ bs.category.icon }}
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:14px;font-weight:700;">{{ bs.category.name }}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);">
+                  {% if bs.budget > 0 %}Budget: ₹{{ '%.2f'|format(bs.budget) }}{% else %}No budget set{% endif %}
+                </div>
+              </div>
+              <button type="button"
+                class="btn btn-ghost btn-xs"
+                data-edit-budget="budgetForm-{{ bs.category.id }}"
+                title="Edit budget">
+                <i class="fas fa-pencil"></i>
+              </button>
+            </div>
+
+            <!-- Progress -->
+            <div class="budget-amounts">
+              <span class="b-spent" style="color:{% if bs.over_budget %}var(--rose){% elif bs.percentage >= 80 %}var(--amber){% else %}var(--text){% endif %};">
+                ${{ '%.2f'|format(bs.spent) }}
+              </span>
+              <span class="b-limit">{% if bs.budget > 0 %}of ${{ '%.2f'|format(bs.budget) }}{% else %}no limit{% endif %}</span>
+            </div>
+
+            {% if bs.budget > 0 %}
+              <div class="prog-track">
+                <div class="prog-fill {% if bs.over_budget %}prog-danger{% elif bs.percentage >= 80 %}prog-warn{% else %}prog-safe{% endif %}"
+                     data-pct="{{ bs.percentage }}" style="width:0%"></div>
+              </div>
+              <div class="b-meta">
+                <span class="b-pct {% if bs.over_budget %}b-over{% elif bs.percentage >= 80 %}b-warn{% else %}b-safe{% endif %}">
+                  {% if bs.over_budget %}
+                    🚨 {{ '%.0f'|format(bs.percentage) }}% — Over budget!
+                  {% elif bs.percentage >= 80 %}
+                    ⚠️ {{ '%.0f'|format(bs.percentage) }}% — Almost at limit
+                  {% else %}
+                    ✅ {{ '%.0f'|format(bs.percentage) }}% used
+                  {% endif %}
+                </span>
+                <span style="font-size:11px;color:var(--text-muted);">
+                  ₹{{ '%.2f'|format([bs.budget - bs.spent, 0]|max) }} left
+                </span>
+              </div>
+            {% else %}
+              <div style="margin-top:8px;">
+                <span style="font-size:12px;color:var(--text-muted);font-style:italic;">No budget set for this category</span>
+              </div>
+            {% endif %}
+
+            <!-- Edit form (hidden by default) -->
+            <div id="budgetForm-{{ bs.category.id }}" style="display:none;margin-top:12px;">
+              <div class="sep" style="margin:0 0 10px;"></div>
+              <form method="POST" action="{{ url_for('main.budgets', month=month, year=year) }}"
+                    style="display:flex;gap:8px;align-items:flex-end;">
+                <input type="hidden" name="category_id" value="{{ bs.category.id }}" />
+                <input type="hidden" name="month" value="{{ month }}" />
+                <input type="hidden" name="year" value="{{ year }}" />
+                <div style="flex:1;">
+                  <label class="form-label" style="font-size:11px;">Budget Amount ($)</label>
+                  <input type="number" name="amount" class="form-control"
+                    placeholder="0.00" step="0.01" min="0"
+                    value="{{ '%.2f'|format(bs.budget) if bs.budget > 0 else '' }}"
+                    style="padding:8px 12px;font-size:13px;" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" style="height:38px;padding:0 14px;">
+                  <i class="fas fa-check"></i>
+                </button>
+              </form>
+              <p style="font-size:11px;color:var(--text-muted);margin-top:5px;">Set to 0 to remove budget.</p>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card">
+        <div class="empty-box">
+          <div class="empty-ico">📊</div>
+          <div class="empty-head">No data yet</div>
+          <p>Add some expenses or set budgets to see them here.</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Add New Budget (for unbudgeted categories) -->
+  <div>
+    <div class="section-head">
+      <span class="section-title">
+        <i class="fas fa-plus-circle" style="color:var(--emerald);margin-right:6px;"></i>
+        Set New Budget
+      </span>
+    </div>
+
+    <div class="form-card">
+      <p class="fs-13 text-muted mb-14">Set a spending limit for a category for {{ month_name }} {{ year }}.</p>
+
+      <form method="POST" action="{{ url_for('main.budgets', month=month, year=year) }}">
+        <input type="hidden" name="month" value="{{ month }}" />
+        <input type="hidden" name="year" value="{{ year }}" />
+
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select name="category_id" class="form-control" required>
+            <option value="">— Choose a category —</option>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.icon }} {{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Budget Amount</label>
+          <div class="input-group">
+            <span class="input-prefix">₹</span>
+            <input type="number" name="amount" class="form-control"
+              placeholder="500.00" step="0.01" min="0.01" required />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">
+          <i class="fas fa-circle-plus"></i> Set Budget
+        </button>
+      </form>
+    </div>
+
+    <!-- Quick tips -->
+    <div style="margin-top:14px;padding:14px;background:rgba(52,211,153,.07);
+      border:1px solid rgba(52,211,153,.15);border-radius:var(--r-md);">
+      <p style="font-size:12.5px;font-weight:700;color:var(--emerald);margin-bottom:8px;">
+        💡 Budgeting Tips
+      </p>
+      <ul style="font-size:12px;color:var(--text-sub);line-height:1.8;padding-left:16px;list-style:disc;">
+        <li>The 50/30/20 rule: 50% needs, 30% wants, 20% savings</li>
+        <li>Review your budget monthly as habits change</li>
+        <li>Start conservative — you can always raise limits</li>
+        <li>Track small daily expenses — they add up fast!</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
